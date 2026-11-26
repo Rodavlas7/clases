@@ -7,3 +7,6 @@ oracleJdk*/
 *.class
 *.db
 node_modules/
+credentials.json
+token.json
+client_secret*.json

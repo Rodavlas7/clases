@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mi Calendario</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 2rem auto; padding: 0 1rem; }
+    form { display: grid; gap: 0.8rem; margin-bottom: 2rem; }
+    label { display: grid; gap: 0.2rem; font-weight: bold; }
+    input, button { padding: 0.5rem; font-size: 1rem; }
+    button { cursor: pointer; }
+    #mensaje { min-height: 1.5rem; }
+    li { padding: 0.6rem 0; border-bottom: 1px solid #ddd; list-style: none; }
+    small { color: #666; display: block; }
+  </style>
+</head>
+<body>
+  <h1>Nueva cita</h1>
+  <form id="formulario">
+    <label>Asunto
+      <input type="text" id="asunto" required />
+    </label>
+    <label>Día
+      <input type="date" id="fecha" required />
+    </label>
+    <label>Hora de inicio
+      <input type="time" id="hora" required />
+    </label>
+    <button type="submit">Agendar (30 min)</button>
+    <div id="mensaje"></div>
+  </form>
+
+  <h2>Próximos eventos</h2>
+  <ul id="lista">Cargando...</ul>
+
+  <script>
+    async function cargar() {
+      const lista = document.getElementById("lista");
+      try {
+        const res = await fetch("/api/eventos");
+        const eventos = await res.json();
+        if (eventos.error) throw new Error(eventos.error);
+
+        lista.innerHTML = "";
+        if (eventos.length === 0) {
+          lista.textContent = "No hay eventos próximos.";
+          return; 
+        }
+        for (const e of eventos) {
+          const inicio = e.start.dateTime || e.start.date;
+          const li = document.createElement("li");
+          const titulo = document.createElement("strong");
+          titulo.textContent = e.summary ?? "(sin título)";
+          const cuando = document.createElement("small");
+          cuando.textContent = new Date(inicio).toLocaleString("es-MX");
+          li.append(titulo, cuando);
+          lista.appendChild(li);
+        }
+      } catch (err) {
+        lista.textContent = "Error: " + err.message;
+      }
+    }
+
+    document.getElementById("formulario").addEventListener("submit", async (ev) => {
+      ev.preventDefault(); // evita que la página se recargue
+      const mensaje = document.getElementById("mensaje");
+      mensaje.textContent = "Agendando...";
+
+      const datos = {
+        asunto: document.getElementById("asunto").value,
+        fecha: document.getElementById("fecha").value,
+        hora: document.getElementById("hora").value,
+      };
+
+      try {
+        const res = await fetch("/api/citas", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(datos),
+        });
+        const r = await res.json();
+        if (r.error) throw new Error(r.error);
+
+        mensaje.textContent = "Cita creada.";
+        document.getElementById("formulario").reset();
+        cargar(); // refresca la lista
+      } catch (err) {
+        mensaje.textContent = "Error: " + err.message;
+      }
+    });
+
+    cargar();
+  </script>
+</body>
+</html>
